@@ -1,0 +1,42 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.log
+.mypy_cache/
+.pytest_cache/
+
+# Lokal verilənlər bazaları (SQLite dev/preview)
+*.db
+*.sqlite
+*.sqlite3
+
+# İstifadəçi tərəfindən yüklənən fayllar (runtime data) — qovluq qalır, məzmun yox
+uploads/*
+!uploads/.gitkeep
+
+# >>> Tokengram (auto-managed) — runtime artifacts, do not commit >>>
+chroma_db/
+chroma_db.broken-*/
+chroma_db.corrupt-*/
+.bm25_index.pkl
+.file_hashes.json
+.mla_pending.txt
+.mla_pending.processing
+.mla_session_log.jsonl
+.mla_session_log.jsonl.processing.*
+.mla_savings_history.jsonl
+.mla_savings_history.jsonl.bak.*
+.mla_enforcement.flag
+.mla_arch.md
+.mla_arch_state.json
+.mla_db_health.json
+.tokengram.writer.lock
+.tokengram.drainer.lock
+.tokengram.leader.lock
+.tokengram.reindex.want
+.tokengram.*.lock.tmp.*
+*.quarantine_pending
+*.bak-*
+# <<< Tokengram (auto-managed) <<<

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in — Lavello Boards</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0079bf; color: #172b4d;
+           display: flex; align-items: center; justify-content: center; height: 100vh; }
+    .box { background: #fff; border-radius: 12px; padding: 2rem; width: 360px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+    h1 { font-size: 1.3rem; margin: 0 0 .3rem; }
+    p.sub { color: #7f8c8d; font-size: .85rem; margin: 0 0 1.2rem; }
+    label { display: block; font-size: .8rem; font-weight: 600; margin: .8rem 0 .3rem; color: #5e6c84; }
+    input { width: 100%; padding: .6rem; border-radius: 8px; border: 1px solid #ccc; font-size: 1rem; }
+    button { width: 100%; padding: .7rem; margin-top: 1rem; border: none; border-radius: 8px;
+             background: #0079bf; color: #fff; font-size: 1rem; cursor: pointer; }
+    button:hover { background: #026aa7; }
+    .msg { margin-top: 1rem; font-size: .85rem; padding: .6rem .8rem; border-radius: 8px; display: none; }
+    .msg.err { display: block; background: #ffe0dc; color: #a11; }
+    .msg.ok { display: block; background: #d6f5e1; color: #197; }
+    .hidden { display: none; }
+    .back { background: none; color: #7f8c8d; margin-top: .4rem; }
+    .back:hover { background: none; text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>🗂️ Lavello Boards</h1>
+    <p class="sub">Sign in with Telegram. Only authorized members can access.</p>
+
+    <!-- Step 1: identifier -->
+    <div id="step1">
+      <label>Telegram username or chat ID</label>
+      <input id="identifier" placeholder="e.g. john_doe or 123456789" autofocus>
+      <button id="sendBtn">Send login code</button>
+    </div>
+
+    <!-- Step 2: code -->
+    <div id="step2" class="hidden">
+      <label>Enter the code sent to your Telegram</label>
+      <input id="code" placeholder="6-digit code" inputmode="numeric">
+      <button id="verifyBtn">Sign in</button>
+      <button id="backBtn" class="back">← Use a different account</button>
+    </div>
+
+    <div class="msg" id="msg"></div>
+  </div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let identifier = '';
+
+function showMsg(text, kind) { const m = $('msg'); m.textContent = text; m.className = 'msg ' + kind; }
+
+async function post(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, data };
+}
+
+$('sendBtn').onclick = async () => {
+  identifier = $('identifier').value.trim();
+  if (!identifier) return;
+  $('sendBtn').disabled = true; showMsg('Sending…', 'ok');
+  const { ok, data } = await post('/auth/request-code', { identifier });
+  $('sendBtn').disabled = false;
+  if (!ok) { showMsg(data.detail || 'Error', 'err'); return; }
+  $('step1').classList.add('hidden');
+  $('step2').classList.remove('hidden');
+  showMsg('Code sent to your Telegram. Check the bot chat.', 'ok');
+  $('code').focus();
+};
+
+$('verifyBtn').onclick = async () => {
+  const code = $('code').value.trim();
+  if (!code) return;
+  $('verifyBtn').disabled = true;
+  const { ok, data } = await post('/auth/verify', { identifier, code });
+  $('verifyBtn').disabled = false;
+  if (!ok) { showMsg(data.detail || 'Error', 'err'); return; }
+  showMsg('Success! Redirecting…', 'ok');
+  location.href = '/';
+};
+
+$('backBtn').onclick = () => {
+  $('step2').classList.add('hidden');
+  $('step1').classList.remove('hidden');
+  $('msg').className = 'msg';
+};
+
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('verifyBtn').click(); });
+$('identifier').addEventListener('keydown', e => { if (e.key === 'Enter') $('sendBtn').click(); });
+</script>
+</body>
+</html>

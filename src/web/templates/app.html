@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lavello Boards</title>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.3/Sortable.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0079bf; color: #172b4d; }
+    header { background: rgba(0,0,0,.15); color: #fff; padding: .6rem 1rem; display: flex;
+             gap: .6rem; align-items: center; flex-wrap: wrap; }
+    header h1 { font-size: 1.1rem; margin: 0 .8rem 0 0; }
+    header select, header button, header input { padding: .35rem .5rem; border-radius: 5px; border: none; font-size: .9rem; }
+    header button { background: #ffffff33; color: #fff; cursor: pointer; }
+    header button:hover { background: #ffffff55; }
+    header .spacer { flex: 1; }
+    header a { color: #fff; text-decoration: none; background: #ffffff22; padding: .35rem .6rem; border-radius: 5px; }
+    .icon-btn { padding: .35rem .55rem !important; }
+
+    #board { display: flex; gap: 12px; align-items: flex-start; padding: 16px; overflow-x: auto; height: calc(100vh - 56px); }
+    .col { background: #ebecf0; border-radius: 10px; width: 280px; flex: 0 0 auto; max-height: 100%; display: flex; flex-direction: column; }
+    .col-head { padding: 10px 12px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    .col-head .cnt { background: #dfe1e6; border-radius: 10px; padding: 0 8px; font-size: .8rem; font-weight: 600; }
+    .col.done .col-head { color: #216e4e; }
+    .cards { padding: 0 8px; overflow-y: auto; flex: 1; min-height: 8px; }
+    .card { background: #fff; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; box-shadow: 0 1px 1px rgba(9,30,66,.25); cursor: pointer; }
+    .card:hover { background: #f7f8f9; }
+    .card .title { font-size: .9rem; }
+    .card .meta { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; align-items: center; }
+    .tag { font-size: .7rem; padding: 1px 6px; border-radius: 4px; color: #fff; }
+    .p-low { background: #6b778c; } .p-medium { background: #0079bf; }
+    .p-high { background: #e67e22; } .p-urgent { background: #c0392b; }
+    .due { font-size: .72rem; background: #dfe1e6; padding: 1px 6px; border-radius: 4px; }
+    .due.overdue { background: #ffbdad; color: #7a1f1f; }
+    .clip { font-size: .72rem; background: #dfe1e6; padding: 1px 6px; border-radius: 4px; }
+    .avatar { width: 20px; height: 20px; border-radius: 50%; background: #5243aa; color: #fff; font-size: .65rem;
+              display: inline-flex; align-items: center; justify-content: center; }
+    .add-card { padding: 8px; }
+    .add-card input { width: 100%; padding: 6px; border-radius: 6px; border: 1px solid #ccc; font-size: .85rem; }
+    .col-head { cursor: grab; }                     /* drag the column by its header */
+    .col-head span:first-child { cursor: text; }    /* double-click the name to edit */
+    .col-head span:first-child:hover { text-decoration: underline dotted; }
+    .col-head .head-right { display: inline-flex; align-items: center; gap: 6px; }
+    .done-toggle { border: none; background: #dfe1e6; color: #97a0af; border-radius: 50%;
+                   width: 20px; height: 20px; font-size: .7rem; cursor: pointer; line-height: 1; padding: 0; }
+    .done-toggle:hover { background: #c9ccd1; }
+    .done-toggle.on { background: #36b37e; color: #fff; }   /* completion column */
+    .list-btn { border: none; background: none; cursor: pointer; font-size: .8rem; padding: 0 2px; opacity: .55; line-height: 1; }
+    .list-btn:hover { opacity: 1; }
+    .sortable-ghost { opacity: .4; }
+    .add-list-col { width: 280px; flex: 0 0 auto; }
+    .add-list-col button { width: 100%; text-align: left; padding: 10px 12px; background: #ffffff55;
+                           border: none; border-radius: 10px; cursor: pointer; font-size: .9rem; color: #172b4d; }
+    .add-list-col button:hover { background: #ffffff88; }
+    .add-list-col .box { background: #ebecf0; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .add-list-col .box input { padding: 6px; border-radius: 6px; border: 1px solid #ccc; font-size: .85rem; }
+    .add-list-col .box .row2 { display: flex; gap: 6px; }
+    .add-list-col .box button { padding: 6px 10px; border-radius: 6px; }
+
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; }
+    .modal-bg.open { display: flex; }
+    .modal { background: #fff; border-radius: 10px; padding: 1.25rem; width: 480px; max-width: 92vw; max-height: 90vh; overflow-y: auto; }
+    .modal h3 { margin: 0 0 .5rem; }
+    .modal label { display: block; font-size: .8rem; font-weight: 600; margin: .8rem 0 .25rem; color: #5e6c84; }
+    .modal input, .modal textarea, .modal select { width: 100%; padding: .5rem; border-radius: 6px; border: 1px solid #ccc; font-size: .9rem; }
+    .modal textarea { min-height: 70px; resize: vertical; }
+    .modal .row { display: flex; gap: .6rem; }
+    .modal .row > * { flex: 1; }
+    .modal .actions { margin-top: 1rem; display: flex; gap: .5rem; justify-content: flex-end; align-items: center; }
+    .btn { padding: .5rem .9rem; border-radius: 6px; border: none; cursor: pointer; font-size: .9rem; }
+    .btn-primary { background: #0079bf; color: #fff; } .btn-ghost { background: #eee; }
+    .btn-danger { background: #c0392b; color: #fff; }
+    .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .3rem; }
+    .chip { background: #e4e6ea; border-radius: 12px; padding: 2px 10px; font-size: .8rem; }
+    .chip-x { cursor: pointer; color: #c0392b; margin-left: 4px; font-weight: 700; }
+    .hint { font-size: .72rem; color: #7f8c8d; margin-top: .25rem; }
+    .file-row { display: flex; align-items: center; gap: .5rem; padding: .35rem 0; border-bottom: 1px solid #eee; font-size: .85rem; }
+    .file-row a { flex: 1; color: #0079bf; text-decoration: none; }
+    .file-row a:has(.file-thumb) { flex: 0 0 auto; }
+    .file-row .del { color: #c0392b; cursor: pointer; }
+    .file-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #ddd; display: block; }
+    .user-row { display: flex; align-items: center; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid #eee; font-size: .9rem; }
+    .badge { font-size: .7rem; padding: 1px 7px; border-radius: 10px; background: #dfe1e6; }
+    .badge.ok { background: #c9f0d8; color: #216e4e; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🗂️ Lavello Boards</h1>
+    <select id="boardSel" title="Select board"></select>
+    <button id="renameBoardBtn" class="icon-btn" title="Rename board">✎</button>
+    <button id="deleteBoardBtn" class="icon-btn" title="Delete board">🗑</button>
+    <button id="newBoardBtn">+ Board</button>
+    <div class="spacer"></div>
+    <span style="font-size:.8rem;opacity:.9">You:</span>
+    <select id="actorSel" title="Act on behalf of"></select>
+    <button id="usersBtn">👥 Users</button>
+    <a id="dashLink" href="#" target="_blank">📊 Analytics</a>
+    <span id="meName" style="font-size:.8rem;opacity:.9"></span>
+    <button id="logoutBtn">Logout</button>
+  </header>
+
+  <div id="board"></div>
+
+  <!-- Card modal -->
+  <div class="modal-bg" id="modalBg">
+    <div class="modal">
+      <h3>Card details</h3>
+      <label>Title</label>
+      <input id="mTitle">
+      <label>Description</label>
+      <textarea id="mDesc"></textarea>
+      <div class="row">
+        <div>
+          <label>Priority</label>
+          <select id="mPriority">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="urgent">Urgent</option>
+          </select>
+        </div>
+        <div>
+          <label>Due date</label>
+          <div style="display:flex; gap:.4rem; min-width:0">
+            <input id="mDueDate" type="date" style="flex:1; min-width:0">
+            <select id="mDueTime" style="flex:0 0 auto; width:auto"></select>
+          </div>
+        </div>
+      </div>
+      <label>Assign member</label>
+      <div class="row">
+        <select id="mAssignee"></select>
+        <button class="btn btn-ghost" id="mAssignBtn" style="flex:0 0 auto">Assign</button>
+      </div>
+      <div class="chips" id="mAssignees"></div>
+
+      <label>Attachments</label>
+      <div id="mAttachments"></div>
+      <input type="file" id="mFile" style="margin-top:.5rem">
+
+      <div class="actions">
+        <button class="btn btn-danger" id="mDelete" style="margin-right:auto">Delete card</button>
+        <button class="btn btn-ghost" id="mClose">Close</button>
+        <button class="btn btn-primary" id="mSave">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Users modal -->
+  <div class="modal-bg" id="usersBg">
+    <div class="modal">
+      <h3>👥 Users</h3>
+      <div id="usersList"></div>
+      <label>Add new user</label>
+      <div class="row">
+        <input id="uName" placeholder="Full name">
+        <input id="uUsername" placeholder="Username (optional)">
+      </div>
+      <input id="uChatId" placeholder="Telegram chat ID (optional, for notifications)" style="margin-top:.5rem">
+      <div class="hint">The user can get their ID from @userinfobot on Telegram. Required to receive assignment notifications.</div>
+      <div class="actions">
+        <button class="btn btn-ghost" id="usersClose">Close</button>
+        <button class="btn btn-primary" id="uAdd">Add user</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit user modal -->
+  <div class="modal-bg" id="editUserBg">
+    <div class="modal">
+      <h3>Edit user</h3>
+      <label>Full name</label>
+      <input id="euName">
+      <label>Username</label>
+      <input id="euUsername" placeholder="optional">
+      <label>Telegram chat ID</label>
+      <input id="euChatId" placeholder="blank = remove (no sign-in / notifications)">
+      <div class="hint">Chat ID lets this user sign in and receive notifications. Get it from @userinfobot.</div>
+      <div class="actions">
+        <button class="btn btn-ghost" id="euClose">Cancel</button>
+        <button class="btn btn-primary" id="euSave">Save</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = { boardId: null, board: null, users: [], actorId: null, openCard: null };
+let colSortable = null;  // column (status) drag-drop instance — avoid duplicating between renders
+
+function loadActor() { state.actorId = Number(localStorage.getItem('actorId')) || null; }
+function saveActor(v) { state.actorId = v || null; localStorage.setItem('actorId', v || ''); }
+
+async function api(method, url, body) {
+  const opt = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opt.body = JSON.stringify(body);
+  const r = await fetch(url, opt);
+  if (!r.ok) {
+    let msg = 'Error ' + r.status;
+    try { const d = await r.json(); if (d && d.detail) msg = d.detail; } catch (e) {}
+    alert(msg);
+    throw new Error(msg);
+  }
+  return r.status === 204 ? null : r.json();
+}
+const withActor = (o = {}) => ({ ...o, actor_id: state.actorId });
+
+async function init() {
+  loadActor();
+  await refreshUsers();
+  const boards = await api('GET', '/api/boards');
+  const sel = $('boardSel');
+  sel.innerHTML = boards.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+  if (boards.length) selectBoard(boards[0].id);
+  sel.onchange = () => selectBoard(Number(sel.value));
+  $('newBoardBtn').onclick = newBoard;
+  $('renameBoardBtn').onclick = renameBoard;
+  $('deleteBoardBtn').onclick = deleteBoard;
+  $('usersBtn').onclick = openUsers;
+  $('logoutBtn').onclick = async () => { await fetch('/auth/logout', { method: 'POST' }); location.href = '/login'; };
+
+  // current user — used as the default actor when none is selected
+  try {
+    const me = await (await fetch('/auth/me')).json();
+    if (me && me.id) {
+      $('meName').textContent = '· ' + me.full_name;
+      if (!state.actorId) { saveActor(me.id); $('actorSel').value = String(me.id); }
+    }
+  } catch (e) { /* ignore */ }
+}
+
+// ---- users ----
+async function refreshUsers() {
+  state.users = await api('GET', '/api/users');
+  const opts = state.users.map(u => `<option value="${u.id}">${u.full_name}</option>`).join('');
+  $('actorSel').innerHTML = '<option value="">— System —</option>' + opts;
+  if (state.actorId) $('actorSel').value = state.actorId;
+  $('actorSel').onchange = () => saveActor(Number($('actorSel').value));
+  $('mAssignee').innerHTML = opts || '<option value="">No users</option>';
+}
+let mgmtUsers = [];
+async function openUsers() {
+  mgmtUsers = await api('GET', '/api/users?include_inactive=1');
+  renderUsersList();
+  $('usersBg').classList.add('open');
+}
+function renderUsersList() {
+  $('usersList').innerHTML = mgmtUsers.map(u => `
+    <div class="user-row" style="${u.is_active ? '' : 'opacity:.55'}">
+      <span style="flex:1">${escapeHtml(u.full_name)} ${u.username ? '<span style="color:#999">@'+escapeHtml(u.username)+'</span>' : ''}
+        ${u.is_admin ? '<span class="badge">admin</span>' : ''}</span>
+      <span class="badge ${u.linked ? 'ok' : ''}">${u.linked ? 'linked' : 'not linked'}</span>
+      ${u.is_active
+        ? `<span class="chip-x u-edit" data-uid="${u.id}" title="Edit" style="color:#0079bf">✎</span>
+           <span class="chip-x u-del" data-uid="${u.id}" title="Remove">🗑</span>`
+        : `<button class="btn btn-ghost u-act" data-uid="${u.id}" style="padding:.2rem .55rem">Reactivate</button>`}
+    </div>`).join('') || '<p style="color:#999">No users yet.</p>';
+  $('usersList').querySelectorAll('.u-edit').forEach(el => el.onclick = () => editUser(Number(el.dataset.uid)));
+  $('usersList').querySelectorAll('.u-del').forEach(el => el.onclick = () => removeUser(Number(el.dataset.uid)));
+  $('usersList').querySelectorAll('.u-act').forEach(el => el.onclick = () => activateUser(Number(el.dataset.uid)));
+}
+
+let editingUserId = null;
+function editUser(id) {
+  const u = mgmtUsers.find(x => x.id === id);
+  if (!u) return;
+  editingUserId = id;
+  $('euName').value = u.full_name;
+  $('euUsername').value = u.username || '';
+  $('euChatId').value = u.telegram_id != null ? String(u.telegram_id) : '';
+  $('editUserBg').classList.add('open');
+}
+$('euClose').onclick = () => $('editUserBg').classList.remove('open');
+$('editUserBg').onclick = (e) => { if (e.target === $('editUserBg')) $('editUserBg').classList.remove('open'); };
+$('euSave').onclick = async () => {
+  const name = $('euName').value.trim();
+  if (!name) { alert('Full name is required.'); return; }
+  const chat = $('euChatId').value.trim();
+  const body = { full_name: name, username: $('euUsername').value.trim() || null };
+  if (chat === '') body.clear_telegram = true;               // empty → chat ID is removed
+  else { const n = Number(chat); if (Number.isNaN(n)) { alert('Chat ID must be a number.'); return; } body.telegram_id = n; }
+  const r = await fetch('/api/users/' + editingUserId, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) { const e = await r.json().catch(() => ({})); alert(e.detail || 'Error'); return; }
+  $('editUserBg').classList.remove('open');
+  await refreshUsers(); await openUsers();
+};
+async function removeUser(id) {
+  const u = mgmtUsers.find(x => x.id === id);
+  if (!confirm(`Remove ${u.full_name}? They will be deactivated (history kept) and can no longer sign in or be assigned.`)) return;
+  const r = await fetch('/api/users/' + id, { method: 'DELETE' });
+  if (!r.ok) { const e = await r.json().catch(() => ({})); alert(e.detail || 'Error'); return; }
+  await refreshUsers(); await openUsers();
+}
+async function activateUser(id) {
+  await fetch('/api/users/' + id + '/activate', { method: 'POST' });
+  await refreshUsers(); await openUsers();
+}
+$('usersClose').onclick = () => $('usersBg').classList.remove('open');
+$('uAdd').onclick = async () => {
+  const name = $('uName').value.trim();
+  if (!name) return;
+  const chatRaw = $('uChatId').value.trim();
+  const body = {
+    full_name: name,
+    username: $('uUsername').value.trim() || null,
+    telegram_id: chatRaw ? Number(chatRaw) : null,
+  };
+  if (chatRaw && Number.isNaN(body.telegram_id)) { alert('Telegram chat ID must be a number.'); return; }
+  const r = await fetch('/api/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) { const e = await r.json().catch(() => ({})); alert(e.detail || ('Error: ' + r.status)); return; }
+  $('uName').value = ''; $('uUsername').value = ''; $('uChatId').value = '';
+  await refreshUsers();
+  await openUsers();
+};
+
+// ---- boards ----
+async function newBoard() {
+  const name = prompt('New board name:');
+  if (!name) return;
+  const b = await api('POST', '/api/boards', withActor({ name }));
+  const sel = $('boardSel');
+  sel.insertAdjacentHTML('beforeend', `<option value="${b.id}">${b.name}</option>`);
+  sel.value = b.id;
+  selectBoard(b.id);
+}
+async function renameBoard() {
+  if (!state.boardId) return;
+  const name = prompt('Rename board:', state.board?.name || '');
+  if (!name) return;
+  await api('PATCH', `/api/boards/${state.boardId}`, { name });
+  $('boardSel').querySelector(`option[value="${state.boardId}"]`).textContent = name;
+  renderBoard();
+}
+async function deleteBoard() {
+  if (!state.boardId) return;
+  if (!confirm(`Delete board "${state.board?.name}" and all its cards? This cannot be undone.`)) return;
+  await api('DELETE', `/api/boards/${state.boardId}`);
+  location.reload();
+}
+
+async function selectBoard(id) {
+  state.boardId = id;
+  $('dashLink').href = '/board/' + id;
+  await renderBoard();
+}
+
+async function renderBoard() {
+  state.board = await api('GET', `/api/boards/${state.boardId}/full`);
+  const board = $('board');
+  board.innerHTML = '';
+  const now = Date.now();
+
+  for (const list of state.board.lists) {
+    const col = document.createElement('div');
+    col.className = 'col' + (list.is_done ? ' done' : '');
+    col.dataset.list = list.id;
+    col.innerHTML = `
+      <div class="col-head">
+        <span title="Double-click to rename">${escapeHtml(list.name)}</span>
+        <span class="head-right">
+          <button class="done-toggle${list.is_done ? ' on' : ''}" title="Completion column (counts toward statistics)">✓</button>
+          <button class="list-btn rename" title="Rename">✎</button>
+          <button class="list-btn del" title="Delete status">🗑</button>
+          <span class="cnt">${list.cards.length}</span>
+        </span>
+      </div>
+      <div class="cards" data-list="${list.id}"></div>
+      <div class="add-card"><input placeholder="+ Add a card" data-list="${list.id}"></div>`;
+    const cardsEl = col.querySelector('.cards');
+
+    // rename by double-clicking the name (or via the ✎ button)
+    const titleEl = col.querySelector('.col-head span:first-child');
+    titleEl.ondblclick = () => renameList(list.id, list.name);
+    col.querySelector('.rename').onclick = () => renameList(list.id, list.name);
+    col.querySelector('.del').onclick = () => deleteList(list.id, list.name);
+    // toggle the "completion column" flag → statistics take this into account
+    col.querySelector('.done-toggle').onclick = () => toggleListDone(list.id, list.is_done);
+
+    for (const c of list.cards) {
+      const el = document.createElement('div');
+      el.className = 'card';
+      el.dataset.id = c.id;
+      const overdue = c.due_date && !c.completed && new Date(c.due_date).getTime() < now;
+      el.innerHTML = `
+        <div class="title">${escapeHtml(c.title)}</div>
+        <div class="meta">
+          <span class="tag p-${c.priority}">${prLabel(c.priority)}</span>
+          ${c.due_date ? `<span class="due ${overdue ? 'overdue' : ''}">🗓 ${fmtDate(c.due_date)}</span>` : ''}
+          ${c.attachments && c.attachments.length ? `<span class="clip">📎 ${c.attachments.length}</span>` : ''}
+          ${c.assignees.map(a => `<span class="avatar" title="${escapeHtml(a.full_name)}">${initials(a.full_name)}</span>`).join('')}
+        </div>`;
+      el.onclick = () => openCard(c);
+      cardsEl.appendChild(el);
+    }
+
+    new Sortable(cardsEl, {
+      group: 'cards', animation: 150,
+      onEnd: async (evt) => {
+        const cardId = Number(evt.item.dataset.id);
+        const toList = Number(evt.to.dataset.list);
+        await api('POST', `/api/cards/${cardId}/move`, withActor({ to_list_id: toList }));
+        renderBoard();
+      }
+    });
+
+    const inp = col.querySelector('.add-card input');
+    inp.onkeydown = async (e) => {
+      if (e.key === 'Enter' && inp.value.trim()) {
+        await api('POST', '/api/cards', withActor({ board_id: state.boardId, list_id: list.id, title: inp.value.trim() }));
+        inp.value = '';
+        renderBoard();
+      }
+    };
+    board.appendChild(col);
+  }
+
+  // "+ Add new Status" column (at the end)
+  board.appendChild(buildAddListColumn());
+
+  // Drag columns (statuses) by their header to reorder them.
+  // Since #board remains the same element, we destroy the previous Sortable first
+  // (otherwise handlers would stack up on every render).
+  if (colSortable) colSortable.destroy();
+  colSortable = new Sortable(board, {
+    handle: '.col-head',
+    draggable: '.col',          // the add-list column is not draggable
+    animation: 150,
+    onEnd: async () => {
+      const ids = [...board.querySelectorAll('.col')].map(c => Number(c.dataset.list));
+      await api('POST', `/api/boards/${state.boardId}/lists/reorder`, withActor({ list_ids: ids }));
+      // no re-render needed — the DOM is already in the new order
+    }
+  });
+}
+
+// new-status creation column: "+ Add new Status" → enter a name → create
+function buildAddListColumn() {
+  const wrap = document.createElement('div');
+  wrap.className = 'add-list-col';
+  const btn = document.createElement('button');
+  btn.textContent = '+ Add new Status';
+  wrap.appendChild(btn);
+
+  btn.onclick = () => {
+    wrap.innerHTML = `
+      <div class="box">
+        <input placeholder="Status name (e.g. In Progress)" maxlength="255">
+        <div class="row2">
+          <button class="btn btn-primary add">Add</button>
+          <button class="btn btn-ghost cancel">Cancel</button>
+        </div>
+      </div>`;
+    const inp = wrap.querySelector('input');
+    inp.focus();
+    const submit = async () => {
+      const name = inp.value.trim();
+      if (!name) return;
+      await api('POST', '/api/lists', withActor({ board_id: state.boardId, name }));
+      renderBoard();
+    };
+    wrap.querySelector('.add').onclick = submit;
+    wrap.querySelector('.cancel').onclick = () => renderBoard();
+    inp.onkeydown = (e) => {
+      if (e.key === 'Enter') submit();
+      if (e.key === 'Escape') renderBoard();
+    };
+  };
+  return wrap;
+}
+
+// rename a status
+async function renameList(listId, currentName) {
+  const name = prompt('Rename status:', currentName || '');
+  if (name === null) return;
+  const trimmed = name.trim();
+  if (!trimmed || trimmed === currentName) return;
+  await api('PATCH', `/api/lists/${listId}`, withActor({ name: trimmed }));
+  renderBoard();
+}
+
+// mark/unmark a status as a "completion column" — throughput, cycle-time and
+// the "completed" count only take cards in such columns into account
+async function toggleListDone(listId, isDone) {
+  await api('PATCH', `/api/lists/${listId}`, withActor({ is_done: !isDone }));
+  renderBoard();
+}
+
+// delete a status — only an empty status with no history can be deleted (the server blocks otherwise)
+async function deleteList(listId, name) {
+  if (!confirm(`Delete the status "${name}"?\n(Only a status with no cards and no history can be deleted.)`)) return;
+  const q = state.actorId ? `?actor_id=${state.actorId}` : '';
+  await api('DELETE', `/api/lists/${listId}${q}`);
+  renderBoard();
+}
+
+// ---- card modal ----
+// Due date field: date (native, value always ISO) + 24-hour time selector.
+// Reason: datetime-local appeared as 12-hour (AM/PM) in some locales and
+// "12:00" → "12:00 AM" = 00:00 got stored. This selector is locale-independent.
+function fillDueInputs(iso) {
+  let opts = '';
+  for (let h = 0; h < 24; h++) for (const m of ['00', '30']) {
+    const v = String(h).padStart(2, '0') + ':' + m;
+    opts += `<option value="${v}">${v}</option>`;
+  }
+  const sel = $('mDueTime');
+  sel.innerHTML = opts;
+  if (!iso) { $('mDueDate').value = ''; sel.value = '09:00'; return; }  // new: default 09:00
+  const datePart = iso.slice(0, 10);   // YYYY-MM-DD
+  const timePart = iso.slice(11, 16);  // HH:MM
+  $('mDueDate').value = datePart;
+  // if a non-standard time (e.g. 16:23) isn't in the list, add it so it isn't lost
+  if (![...sel.options].some(o => o.value === timePart)) {
+    sel.insertAdjacentHTML('beforeend', `<option value="${timePart}">${timePart}</option>`);
+  }
+  sel.value = timePart;
+}
+function openCard(c) {
+  // clone: assignee changes in the modal shouldn't leak to the board until Save
+  state.openCard = JSON.parse(JSON.stringify(c));
+  c = state.openCard;
+  $('mTitle').value = c.title;
+  $('mDesc').value = c.description || '';
+  $('mPriority').value = c.priority;
+  fillDueInputs(c.due_date);
+  renderAssignees(c.assignees);
+  renderAttachments(c.attachments || []);
+  $('mFile').value = '';
+  $('modalBg').classList.add('open');
+}
+function renderAssignees(list) {
+  $('mAssignees').innerHTML = list.map(a =>
+    `<span class="chip">👤 ${escapeHtml(a.full_name)}<span class="chip-x" data-uid="${a.id}" title="Remove">✕</span></span>`
+  ).join('') || '<span style="color:#999;font-size:.8rem">No members assigned</span>';
+  $('mAssignees').querySelectorAll('.chip-x').forEach(el => {
+    el.onclick = () => {
+      // local only — the change is sent to the server on Save
+      const c = state.openCard, uid = Number(el.dataset.uid);
+      c.assignees = c.assignees.filter(x => x.id !== uid);
+      renderAssignees(c.assignees);
+    };
+  });
+}
+function isImageFile(name) {
+  return /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(name || '');
+}
+function renderAttachments(list) {
+  $('mAttachments').innerHTML = list.map(a => {
+    // image files are shown inline without downloading (thumbnail + full size in a new tab)
+    const preview = isImageFile(a.filename)
+      ? `<a href="/api/attachments/${a.id}?inline=1" target="_blank" title="Open full size">
+           <img class="file-thumb" src="/api/attachments/${a.id}?inline=1" alt="${escapeHtml(a.filename)}">
+         </a>`
+      : '';
+    // images open inline (in the browser), other files are downloaded
+    const href = isImageFile(a.filename) ? `/api/attachments/${a.id}?inline=1` : `/api/attachments/${a.id}`;
+    return `
+    <div class="file-row">
+      ${preview}
+      <a href="${href}" target="_blank">${isImageFile(a.filename) ? '🖼️' : '📎'} ${escapeHtml(a.filename)}</a>
+      <span class="del" data-att="${a.id}">✕</span>
+    </div>`;
+  }).join('') || '<span style="color:#999;font-size:.8rem">No files</span>';
+  $('mAttachments').querySelectorAll('.del').forEach(el => {
+    el.onclick = async () => {
+      await api('DELETE', `/api/attachments/${el.dataset.att}`);
+      const c = state.openCard;
+      c.attachments = c.attachments.filter(x => x.id !== Number(el.dataset.att));
+      renderAttachments(c.attachments);
+      renderBoard();
+    };
+  });
+}
+$('mClose').onclick = () => $('modalBg').classList.remove('open');
+$('modalBg').onclick = (e) => { if (e.target === $('modalBg')) $('modalBg').classList.remove('open'); };
+
+$('mSave').onclick = async () => {
+  const c = state.openCard;
+  // date + time → "YYYY-MM-DDTHH:MM" (local wall-clock, NO UTC conversion).
+  // If the date is empty there is no due date. The raw value goes to the server and reads back the same.
+  const dueDate = $('mDueDate').value;
+  const due = dueDate ? `${dueDate}T${$('mDueTime').value || '00:00'}` : '';
+  await api('PATCH', `/api/cards/${c.id}`, {
+    title: $('mTitle').value.trim(),
+    description: $('mDesc').value,
+    priority: $('mPriority').value,
+    due_date: due || null,
+    clear_due: !due,
+    assignee_ids: c.assignees.map(a => a.id),  // assignees are confirmed here → newly added ones get notified
+    actor_id: state.actorId,
+  });
+  $('modalBg').classList.remove('open');
+  renderBoard();
+};
+
+$('mDelete').onclick = async () => {
+  const c = state.openCard;
+  if (!confirm('Delete this card?')) return;
+  await api('DELETE', `/api/cards/${c.id}`);
+  $('modalBg').classList.remove('open');
+  renderBoard();
+};
+
+$('mAssignBtn').onclick = () => {
+  // local selection only — notification and persistence happen on Save
+  const c = state.openCard;
+  const userId = Number($('mAssignee').value);
+  if (!userId) return;
+  if (c.assignees.some(a => a.id === userId)) return;
+  const u = state.users.find(x => x.id === userId);
+  if (u) c.assignees.push({ id: u.id, full_name: u.full_name });
+  renderAssignees(c.assignees);
+};
+
+$('mFile').onchange = async () => {
+  const c = state.openCard;
+  const file = $('mFile').files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  if (state.actorId) fd.append('actor_id', state.actorId);
+  const r = await fetch(`/api/cards/${c.id}/attachments`, { method: 'POST', body: fd });
+  if (!r.ok) { alert('Upload failed: ' + r.status); return; }
+  const att = await r.json();
+  c.attachments = c.attachments || [];
+  c.attachments.push({ id: att.id, filename: att.filename });
+  renderAttachments(c.attachments);
+  $('mFile').value = '';
+  renderBoard();
+};
+
+// ---- helpers ----
+function escapeHtml(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
+function initials(n) { return n.split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase(); }
+function prLabel(p) { return { low: 'Low', medium: 'Medium', high: 'High', urgent: 'Urgent' }[p] || p; }
+function fmtDate(iso) { const d = new Date(iso); return d.toLocaleDateString('en-GB') + ' ' + d.toTimeString().slice(0, 5); }
+
+init();
+</script>
+</body>
+</html>

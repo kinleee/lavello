@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analytics</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; background: #f4f6f8; color: #222; }
+    h1 { color: #2c3e50; }
+    .kpis { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem 0 2rem; }
+    .kpi { background: #fff; border-radius: 10px; padding: 1rem 1.5rem; box-shadow: 0 1px 4px rgba(0,0,0,.08); min-width: 150px; }
+    .kpi .val { font-size: 2rem; font-weight: 700; color: #2c3e50; }
+    .kpi .lbl { color: #7f8c8d; font-size: .85rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; }
+    .chart-box { background: #fff; border-radius: 10px; padding: 1rem; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    a { color: #2980b9; }
+  </style>
+</head>
+<body>
+  <a href="/">← Back to board</a>
+  <h1 style="display:flex; align-items:center; gap:.6rem; flex-wrap:wrap">
+    📊 <span id="board-name">Board</span> — Analytics
+    <button id="refreshBtn" title="Refresh"
+      style="font-size:.9rem; padding:.3rem .7rem; border:1px solid #ccc; border-radius:6px; background:#fff; cursor:pointer">↻ Refresh</button>
+    <span id="updated" style="font-size:.8rem; color:#7f8c8d; font-weight:400"></span>
+  </h1>
+
+  <div class="kpis">
+    <div class="kpi"><div class="val" id="kpi-total">—</div><div class="lbl">Total cards</div></div>
+    <div class="kpi"><div class="val" id="kpi-completed">—</div><div class="lbl">Completed</div></div>
+    <div class="kpi"><div class="val" id="kpi-overdue">—</div><div class="lbl">Overdue</div></div>
+    <div class="kpi"><div class="val" id="kpi-cycle">—</div><div class="lbl">Avg cycle time (h)</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="chart-box"><h3>Cards by column</h3><canvas id="perList"></canvas></div>
+    <div class="chart-box"><h3>Completed per day (throughput)</h3><canvas id="throughput"></canvas></div>
+    <div class="chart-box"><h3>Bottleneck — avg time in column (h)</h3><canvas id="bottleneck"></canvas></div>
+    <div class="chart-box"><h3>Workload (open tasks per member)</h3><canvas id="workload"></canvas></div>
+  </div>
+
+  <script>
+    const boardId = {{ board_id }};
+
+    // Chart.js errors when reusing the same canvas → destroy the old one and rebuild.
+    const charts = {};
+    function mkChart(id, cfg) {
+      if (charts[id]) charts[id].destroy();
+      charts[id] = new Chart(document.getElementById(id), cfg);
+    }
+
+    async function loadName() {
+      const bs = await (await fetch('/api/boards', { cache: 'no-store' })).json();
+      const b = bs.find(x => x.id === boardId);
+      if (b) { document.getElementById('board-name').textContent = b.name; document.title = b.name + ' — Analytics'; }
+    }
+
+    // Fetches statistics fresh from the server EVERY TIME (no cache) — so that when a
+    // card's status is reverted/changed, the analytics immediately reflect the current state.
+    async function loadStats() {
+      const d = await (await fetch(`/api/boards/${boardId}/stats`, { cache: 'no-store' })).json();
+      document.getElementById('kpi-total').textContent = d.summary.total;
+      document.getElementById('kpi-completed').textContent = d.summary.completed;
+      document.getElementById('kpi-overdue').textContent = d.summary.overdue;
+      document.getElementById('kpi-cycle').textContent = d.cycle_time_hours ?? '—';
+
+      mkChart('perList', {
+        type: 'doughnut',
+        data: { labels: d.summary.per_list.map(x => x.list),
+                datasets: [{ data: d.summary.per_list.map(x => x.count) }] }
+      });
+      mkChart('throughput', {
+        type: 'line',
+        data: { labels: d.throughput.map(x => x.day),
+                datasets: [{ label: 'Completed', data: d.throughput.map(x => x.count), fill: true, tension: .3 }] }
+      });
+      mkChart('bottleneck', {
+        type: 'bar',
+        data: { labels: d.bottleneck.map(x => x.list),
+                datasets: [{ label: 'Avg hours', data: d.bottleneck.map(x => x.avg_hours) }] }
+      });
+      mkChart('workload', {
+        type: 'bar',
+        data: { labels: d.workload.map(x => x.user),
+                datasets: [{ label: 'Open cards', data: d.workload.map(x => x.open_cards) }] },
+        options: { indexAxis: 'y' }
+      });
+
+      const t = new Date();
+      document.getElementById('updated').textContent =
+        'Updated: ' + t.toLocaleTimeString();
+    }
+
+    loadName();
+    loadStats();
+
+    // Keep analytics always up to date:
+    document.getElementById('refreshBtn').onclick = loadStats;              // manual
+    document.addEventListener('visibilitychange', () => {                    // when the tab becomes active again
+      if (!document.hidden) loadStats();
+    });
+    setInterval(() => { if (!document.hidden) loadStats(); }, 15000);        // every 15 seconds
+  </script>
+</body>
+</html>
